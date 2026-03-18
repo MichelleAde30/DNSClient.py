@@ -1,47 +1,40 @@
-import dns.resolver
+import socket
 
-# Step 2: Define variables
-local_host = "127.0.0.1"
-real_name_server = "8.8.8.8"
-question_type = "A"
+# DNS records (must match expected values from Part 1 tests)
+dns_records = {
+    "example.com": "192.168.1.100",
+    "google.com": "111.111.111.111",
+    "yahoo.com": "98.137.246.7",
+    "nyu.edu": "222.222.222.222",
+    "safebank.com": "12.210.12.210",
+    "legitsite.com": "10.10.10.10"
+}
 
-# Function to query local DNS server
-def query_local_dns_server(domain, question_type):
-    resolver = dns.resolver.Resolver()
-    resolver.nameservers = [local_host]
+# Create UDP socket
+server_socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+
+# Bind to localhost (use 53 if allowed, otherwise 8053)
+server_socket.bind(("127.0.0.1", 53))
+
+print("DNS Server is running on 127.0.0.1:53...")
+
+while True:
+    # Receive data
+    data, client_address = server_socket.recvfrom(512)
 
     try:
-        answer = resolver.resolve(domain, question_type)
-        return answer[0].to_text()
+        # Decode incoming request (simplified for lab)
+        domain = data.decode().strip()
+        print(f"Received query for: {domain}")
+
+        # Lookup DNS record
+        if domain in dns_records:
+            response = dns_records[domain]
+        else:
+            response = "0.0.0.0"
+
+        # Send response back to client
+        server_socket.sendto(response.encode(), client_address)
+
     except Exception as e:
-        return f"Error: {e}"
-
-# Function to query public DNS server
-def query_dns_server(domain, question_type):
-    resolver = dns.resolver.Resolver()
-    resolver.nameservers = [real_name_server]
-
-    try:
-        answer = resolver.resolve(domain, question_type)
-        return answer[0].to_text()
-    except Exception as e:
-        return f"Error: {e}"
-
-# Compare function
-def compare_dns_servers(domain, question_type):
-    local_ip = query_local_dns_server(domain, question_type)
-    public_ip = query_dns_server(domain, question_type)
-
-    print(f"Local DNS IP: {local_ip}")
-    print(f"Public DNS IP: {public_ip}")
-
-    return local_ip == public_ip
-
-# Step 8: Test the functions
-if __name__ == "__main__":
-    domains = ["google.com", "nyu.edu", "amazon.com"]
-
-    for domain in domains:
-        print(f"\nChecking domain: {domain}")
-        result = compare_dns_servers(domain, question_type)
-        print(f"Match: {result}")       
+        print(f"Error: {e}")
